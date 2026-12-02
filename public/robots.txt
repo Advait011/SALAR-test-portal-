@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://exam-test-portal-two.vercel.app/sitemap.xml

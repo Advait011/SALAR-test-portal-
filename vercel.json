@@ -4,7 +4,6 @@
   "installCommand": "npm install --legacy-peer-deps",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
   "functions": {
     "api/index.ts": {
       "maxDuration": 15
@@ -16,7 +15,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!api/|assets/).*)",
+      "source": "/((?!api/|assets/|google074009787838dc5e\\.html|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ],
