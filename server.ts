@@ -3,7 +3,7 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { createSalarRouter, resolveUpstreamOrigin } from './server/salarRouter.js';
+import { createSalarRouter, resolveUpstreamOrigin } from './api/_salarRouter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
