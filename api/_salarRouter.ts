@@ -1,28 +1,33 @@
 import express, { Request, Response, Router } from 'express';
 
-const DEFAULT_SALAR_BACKEND = 'https://salar-test-portal-lake.vercel.app';
-const ALLOWED_UPSTREAM_HOSTS = new Set(['salar-test-portal-lake.vercel.app']);
+const DEFAULT_SALAR_BACKEND = 'https://salar-client.vercel.app';
+const ALLOWED_UPSTREAM_HOSTS = new Set([
+  'salar-client.vercel.app',
+  'salar-test-portal-lake.vercel.app',
+]);
+
+function isAllowedUpstreamUrl(url: URL): boolean {
+  if (url.protocol !== 'https:') return false;
+  const hostname = url.hostname.toLowerCase();
+  if (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname.startsWith('10.') ||
+    hostname.startsWith('192.168.') ||
+    hostname.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname)
+  ) {
+    return false;
+  }
+  return ALLOWED_UPSTREAM_HOSTS.has(hostname);
+}
 
 export function resolveUpstreamOrigin(): string {
   const raw = (process.env.SALAR_BACKEND_URL || DEFAULT_SALAR_BACKEND).trim().replace(/\/+$/, '');
   try {
     const parsed = new URL(raw);
-    if (parsed.protocol !== 'https:') {
-      return DEFAULT_SALAR_BACKEND;
-    }
-    const hostname = parsed.hostname.toLowerCase();
-    if (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '::1' ||
-      hostname.startsWith('10.') ||
-      hostname.startsWith('192.168.') ||
-      hostname.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname)
-    ) {
-      return DEFAULT_SALAR_BACKEND;
-    }
-    if (!ALLOWED_UPSTREAM_HOSTS.has(hostname) && !hostname.endsWith('.vercel.app')) {
+    if (!isAllowedUpstreamUrl(parsed)) {
       return DEFAULT_SALAR_BACKEND;
     }
     return parsed.origin;
@@ -74,13 +79,30 @@ export function createSalarRouter(): Router {
       headers['Content-Type'] = 'application/json';
     }
 
-    const upstreamUrl = new URL(upstreamPath, salarOrigin).toString();
-    const response = await fetch(upstreamUrl, {
+    const requestInit: RequestInit = {
       method: options.method || 'GET',
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
+      redirect: 'manual',
       signal: AbortSignal.timeout(12000),
-    });
+    };
+
+    let currentUrl = new URL(upstreamPath, salarOrigin);
+    let response = await fetch(currentUrl.toString(), requestInit);
+
+    // Explicitly follow up to 2 redirects ONLY between allowlisted Salar HTTPS origins
+    // so Node fetch does not strip the Authorization header on 307/308 domain redirects.
+    for (let hops = 0; hops < 2; hops++) {
+      if (![301, 302, 307, 308].includes(response.status)) break;
+      const location = response.headers.get('location');
+      if (!location) break;
+      const nextUrl = new URL(location, currentUrl);
+      if (!isAllowedUpstreamUrl(nextUrl)) {
+        break;
+      }
+      currentUrl = nextUrl;
+      response = await fetch(currentUrl.toString(), requestInit);
+    }
 
     const text = await response.text();
     let parsed: Record<string, unknown> = {};
