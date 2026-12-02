@@ -1,0 +1,6 @@
+{
+  "name": "Salar Portal — Online Assessment & CBT Platform",
+  "description": "Online computer-based testing, AI OCR question bank ingestion, automated analytics, and transparent institute pricing plans for coaching academies, schools, and campuses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
